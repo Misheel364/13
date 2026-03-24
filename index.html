@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FitScan AI — Хэмжээ Тодорхойлогч</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --card: #1a1a26;
+    --border: #2a2a3e;
+    --accent: #7c6aff;
+    --accent2: #ff6b9d;
+    --accent3: #00e5c0;
+    --text: #f0f0ff;
+    --muted: #7070a0;
+    --glow: rgba(124,106,255,0.25);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background mesh */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 80% 20%, rgba(124,106,255,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 10% 80%, rgba(0,229,192,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 60% at 50% 50%, rgba(255,107,157,0.05) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 0 20px 60px; }
+
+  /* Header */
+  header {
+    padding: 36px 0 28px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .logo-icon {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    box-shadow: 0 4px 20px var(--glow);
+    flex-shrink: 0;
+  }
+  .logo-text { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.5px; }
+  .logo-text span { color: var(--accent); }
+  .badge {
+    margin-left: auto;
+    background: rgba(124,106,255,0.12);
+    border: 1px solid rgba(124,106,255,0.3);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.5px;
+  }
+
+  /* Hero */
+  .hero { text-align: center; padding: 10px 0 40px; }
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(28px, 6vw, 52px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -1.5px;
+    margin-bottom: 14px;
+  }
+  .hero h1 em { font-style: normal; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero p { color: var(--muted); font-size: 16px; font-weight: 300; max-width: 480px; margin: 0 auto; line-height: 1.7; }
+
+  /* Steps */
+  .steps {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: 30px 0 40px;
+    flex-wrap: wrap;
+  }
+  .step {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 40px;
+    padding: 8px 16px;
+    font-size: 13px;
+    color: var(--muted);
+    transition: all 0.3s;
+  }
+  .step.active { border-color: var(--accent); color: var(--text); background: rgba(124,106,255,0.1); }
+  .step .num {
+    width: 22px; height: 22px;
+    background: var(--border);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .step.active .num { background: var(--accent); color: white; }
+  .step-arrow { color: var(--border); font-size: 12px; }
+
+  /* Main card */
+  .main-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  }
+
+  /* Camera section */
+  .camera-section { position: relative; }
+  .video-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4/3;
+    background: #06060e;
+    overflow: hidden;
+  }
+  #video, #canvas {
+    width: 100%; height: 100%;
+    object-fit: cover;
+  }
+  #canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
+
+  /* Camera overlay UI */
+  .cam-overlay {
+    position: absolute; inset: 0;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .cam-corner {
+    position: absolute;
+    width: 28px; height: 28px;
+    border-color: var(--accent3);
+    border-style: solid;
+    opacity: 0.8;
+  }
+  .cam-corner.tl { top: 20px; left: 20px; border-width: 2px 0 0 2px; border-radius: 4px 0 0 0; }
+  .cam-corner.tr { top: 20px; right: 20px; border-width: 2px 2px 0 0; border-radius: 0 4px 0 0; }
+  .cam-corner.bl { bottom: 20px; left: 20px; border-width: 0 0 2px 2px; border-radius: 0 0 0 4px; }
+  .cam-corner.br { bottom: 20px; right: 20px; border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; }
+
+  .scan-line {
+    position: absolute;
+    left: 20px; right: 20px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent3), transparent);
+    box-shadow: 0 0 12px var(--accent3);
+    animation: scanMove 2.5s ease-in-out infinite;
+    display: none;
+  }
+  @keyframes scanMove {
+    0% { top: 20px; }
+    50% { top: calc(100% - 20px); }
+    100% { top: 20px; }
+  }
+
+  .cam-placeholder {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px;
+    color: var(--muted);
+    z-index: 2;
+  }
+  .cam-placeholder .icon { font-size: 52px; opacity: 0.4; }
+  .cam-placeholder p { font-size: 14px; font-weight: 300; }
+
+  /* Controls */
+  .controls {
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .control-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    flex: 1; min-width: 120px;
+    padding: 14px 20px;
+    border-radius: 14px;
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.25s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #9b6bff);
+    color: white;
+    box-shadow: 0 4px 20px var(--glow);
+  }
+  .btn-primary:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 8px 28px var(--glow); }
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:not(:disabled):hover { border-color: var(--accent); background: rgba(124,106,255,0.08); }
+  .btn-accent {
+    background: linear-gradient(135deg, var(--accent2), #ff8c69);
+    color: white;
+  }
+
+  /* Upload area */
+  .upload-area {
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: var(--surface);
+  }
+  .upload-area:hover { border-color: var(--accent); background: rgba(124,106,255,0.05); }
+  .upload-area.drag-over { border-color: var(--accent3); background: rgba(0,229,192,0.05); }
+  .upload-area p { font-size: 14px; color: var(--muted); margin-top: 8px; }
+  .upload-area .u-icon { font-size: 32px; }
+  #fileInput { display: none; }
+
+  /* Preview image */
+  #imgPreview {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    position: absolute; top: 0; left: 0;
+    display: none;
+    z-index: 1;
+  }
+
+  /* Gender selector */
+  .gender-row {
+    display: flex; gap: 10px;
+  }
+  .gender-btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .gender-btn.active { border-color: var(--accent); background: rgba(124,106,255,0.12); color: var(--text); }
+
+  /* Analyze btn */
+  .analyze-btn {
+    width: 100%;
+    padding: 18px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 0 4px 24px rgba(124,106,255,0.35);
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .analyze-btn:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(124,106,255,0.5); }
+  .analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* Loading */
+  .loading-wrap {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 32px;
+    text-align: center;
+  }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-right-color: var(--accent2);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-wrap p { color: var(--muted); font-size: 14px; }
+  .loading-steps { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+  .loading-step { font-size: 13px; color: var(--muted); opacity: 0; animation: fadeIn 0.4s ease forwards; }
+  .loading-step.done { color: var(--accent3); }
+  @keyframes fadeIn { to { opacity: 1; } }
+
+  /* Results */
+  .results-section {
+    display: none;
+    padding: 28px 24px;
+    border-top: 1px solid var(--border);
+    animation: slideUp 0.5s ease;
+  }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+  .results-header {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 24px;
+  }
+  .results-header h2 { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; }
+  .confidence-badge {
+    margin-left: auto;
+    background: rgba(0,229,192,0.1);
+    border: 1px solid rgba(0,229,192,0.3);
+    color: var(--accent3);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 20px;
+  }
+
+  /* Body measurements */
+  .measurements-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .meas-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    text-align: center;
+    transition: border-color 0.3s;
+  }
+  .meas-card:hover { border-color: var(--accent); }
+  .meas-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+  .meas-value { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; color: var(--text); }
+  .meas-unit { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* Size cards */
+  .size-section { margin-bottom: 24px; }
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+  .size-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+  }
+  .size-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s;
+  }
+  .size-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .size-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .size-card:hover::before { opacity: 1; }
+  .size-category { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .size-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .size-range { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .best-fit {
+    position: absolute;
+    top: 10px; right: 10px;
+    background: rgba(0,229,192,0.15);
+    color: var(--accent3);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 2px 7px;
+    border-radius: 10px;
+    border: 1px solid rgba(0,229,192,0.3);
+  }
+
+  /* Body type */
+  .body-type-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .body-type-icon { font-size: 36px; }
+  .body-type-name { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700; }
+  .body-type-desc { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+
+  /* Tips */
+  .tips-grid { display: grid; gap: 10px; }
+  .tip-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 14px;
+    color: var(--muted);
+    display: flex; align-items: flex-start; gap: 10px;
+    line-height: 1.5;
+  }
+  .tip-icon { flex-shrink: 0; font-size: 16px; }
+
+  /* Error */
+  .error-box {
+    display: none;
+    background: rgba(255,100,100,0.1);
+    border: 1px solid rgba(255,100,100,0.3);
+    border-radius: 14px;
+    padding: 16px 20px;
+    color: #ff8080;
+    font-size: 14px;
+    margin: 16px 24px;
+    line-height: 1.5;
+  }
+
+  /* Mode tabs */
+  .mode-tabs {
+    display: flex;
+    gap: 0;
+    background: var(--surface);
+    border-radius: 14px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .mode-tab {
+    flex: 1;
+    padding: 10px;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .mode-tab.active { background: var(--card); color: var(--text); box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+
+  /* Height input */
+  .height-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .height-row label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .height-input {
+    flex: 1;
+    padding: 12px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    transition: border-color 0.2s;
+  }
+  .height-input:focus { outline: none; border-color: var(--accent); }
+
+  /* Divider */
+  .divider { height: 1px; background: var(--border); margin: 8px 0; }
+
+  /* Reset btn */
+  .reset-row { display: flex; justify-content: flex-end; margin-top: 16px; }
+  .reset-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .reset-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  @media (max-width: 600px) {
+    .size-grid { grid-template-columns: repeat(2, 1fr); }
+    .measurements-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <header>
+    <div class="logo-icon">👗</div>
+    <div class="logo-text">Fit<span>Scan</span> AI</div>
+    <div class="badge">✦ BETA</div>
+  </header>
+
+  <div class="hero">
+    <h1>Таны биед <em>яг тохирох</em><br>хувцасны хэмжээ</h1>
+    <p>Зургаа байршуулах эсвэл камер ашиглан AI-д биеэ харуулж, секундын дотор хэмжээгээ мэд.</p>
+  </div>
+
+  <div class="steps">
+    <div class="step active" id="step1"><span class="num">1</span> Зураг авах</div>
+    <span class="step-arrow">→</span>
+    <div class="step" id="step2"><span class="num">2</span> AI шинжилгээ</div>
+    <span class="step-arrow">→</span>
+    <div class="step" id="step3"><span class="num">3</span> Хэмжээ авах</div>
+  </div>
+
+  <div class="main-card">
+    <!-- Camera/Upload Area -->
+    <div class="camera-section">
+      <div class="video-wrap" id="videoWrap">
+        <video id="video" autoplay playsinline style="display:none;"></video>
+        <canvas id="canvas"></canvas>
+        <img id="imgPreview" alt="preview">
+        <div class="cam-overlay" id="camOverlay">
+          <div class="cam-corner tl"></div>
+          <div class="cam-corner tr"></div>
+          <div class="cam-corner bl"></div>
+          <div class="cam-corner br"></div>
+          <div class="scan-line" id="scanLine"></div>
+        </div>
+        <div class="cam-placeholder" id="camPlaceholder">
+          <div class="icon">📷</div>
+          <p>Камер эхлүүлэх эсвэл зураг байршуулна уу</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <!-- Mode tabs -->
+      <div class="mode-tabs">
+        <button class="mode-tab active" id="tabCamera" onclick="switchMode('camera')">📷 Камер</button>
+        <button class="mode-tab" id="tabUpload" onclick="switchMode('upload')">🖼 Зураг байршуулах</button>
+      </div>
+
+      <!-- Camera controls -->
+      <div id="cameraControls">
+        <div class="control-row">
+          <button class="btn btn-primary" id="startCamBtn" onclick="startCamera()">📷 Камер асаах</button>
+          <button class="btn btn-secondary" id="captureBtn" onclick="capturePhoto()" disabled>⚡ Зураг авах</button>
+          <button class="btn btn-secondary" id="stopCamBtn" onclick="stopCamera()" disabled>⏹ Зогсоох</button>
+        </div>
+      </div>
+
+      <!-- Upload controls -->
+      <div id="uploadControls" style="display:none;">
+        <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()" ondragover="handleDragOver(event)" ondrop="handleDrop(event)" ondragleave="handleDragLeave(event)">
+          <div class="u-icon">🖼️</div>
+          <p><strong style="color:var(--text)">Зураг сонгох</strong> эсвэл энд чирж тавина уу</p>
+          <p style="font-size:12px; margin-top:4px;">PNG, JPG, WEBP — дотроосоо бүтэн биеийн зураг оруулна уу</p>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" onchange="handleFileInput(event)">
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Gender + Height -->
+      <div class="gender-row">
+        <button class="gender-btn active" id="genderM" onclick="setGender('male')">👨 Эрэгтэй</button>
+        <button class="gender-btn" id="genderF" onclick="setGender('female')">👩 Эмэгтэй</button>
+      </div>
+
+      <div class="height-row">
+        <label>Өндөр (нэмэлт):</label>
+        <input type="number" class="height-input" id="heightInput" placeholder="жишээ: 170" min="140" max="220">
+        <span style="font-size:13px; color:var(--muted)">см</span>
+      </div>
+
+      <!-- Analyze -->
+      <button class="analyze-btn" id="analyzeBtn" onclick="analyzeImage()" disabled>
+        ✨ AI-д шинжлүүлэх
+      </button>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading-wrap" id="loadingWrap">
+      <div class="spinner"></div>
+      <p>AI биеийг таньж байна...</p>
+      <div class="loading-steps" id="loadingSteps"></div>
+    </div>
+
+    <!-- Error -->
+    <div class="error-box" id="errorBox"></div>
+
+    <!-- Results -->
+    <div class="results-section" id="resultsSection">
+      <div class="results-header">
+        <span style="font-size:24px">✅</span>
+        <h2>Таны хэмжээнүүд</h2>
+        <div class="confidence-badge" id="confidenceBadge">92% Нарийвчлал</div>
+      </div>
+
+      <!-- Body measurements -->
+      <div class="section-title">📐 Биеийн хэмжээ (тооцоолсон)</div>
+      <div class="measurements-grid" id="measurementsGrid"></div>
+
+      <!-- Body type -->
+      <div class="section-title">🏋️ Биеийн төрөл</div>
+      <div class="body-type-card" id="bodyTypeCard"></div>
+
+      <!-- Sizes -->
+      <div class="size-section">
+        <div class="section-title">👕 Хувцасны хэмжээ</div>
+        <div class="size-grid" id="sizeGrid"></div>
+      </div>
+
+      <!-- Tips -->
+      <div class="section-title">💡 Зөвлөмж</div>
+      <div class="tips-grid" id="tipsGrid"></div>
+
+      <div class="reset-row">
+        <button class="reset-btn" onclick="resetAll()">🔄 Дахин эхлэх</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let stream = null;
+let capturedImageData = null;
+let selectedGender = 'male';
+let currentMode = 'camera';
+
+// --- Mode switch ---
+function switchMode(mode) {
+  currentMode = mode;
+  document.getElementById('tabCamera').classList.toggle('active', mode === 'camera');
+  document.getElementById('tabUpload').classList.toggle('active', mode === 'upload');
+  document.getElementById('cameraControls').style.display = mode === 'camera' ? 'block' : 'none';
+  document.getElementById('uploadControls').style.display = mode === 'upload' ? 'block' : 'none';
+  if (mode !== 'camera') stopCamera();
+}
+
+// --- Gender ---
+function setGender(g) {
+  selectedGender = g;
+  document.getElementById('genderM').classList.toggle('active', g === 'male');
+  document.getElementById('genderF').classList.toggle('active', g === 'female');
+}
+
+// --- Camera ---
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 960 } } });
+    const video = document.getElementById('video');
+    video.srcObject = stream;
+    video.style.display = 'block';
+    document.getElementById('camPlaceholder').style.display = 'none';
+    document.getElementById('captureBtn').disabled = false;
+    document.getElementById('stopCamBtn').disabled = false;
+    document.getElementById('startCamBtn').disabled = true;
+  } catch (e) {
+    showError('Камер нэвтрэх боломжгүй байна. Камерын зөвшөөрлийг шалгана уу.');
+  }
+}
+
+function capturePhoto() {
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0);
+  capturedImageData = canvas.toDataURL('image/jpeg', 0.9);
+  
+  // Show preview
+  const imgPreview = document.getElementById('imgPreview');
+  imgPreview.src = capturedImageData;
+  imgPreview.style.display = 'block';
+  canvas.style.display = 'none';
+  
+  stopCamera();
+  document.getElementById('analyzeBtn').disabled = false;
+  document.getElementById('camPlaceholder').style.display = 'none';
+}
+
+function stopCamera() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  document.getElementById('video').style.display = 'none';
+  document.getElementById('captureBtn').disabled = true;
+  document.getElementById('stopCamBtn').disabled = true;
+  document.getElementById('startCamBtn').disabled = false;
+}
+
+// --- File upload ---
+function handleFileInput(e) {
+  const file = e.target.files[0];
+  if (file) loadImageFile(file);
+}
+
+function handleDragOver(e) { e.preventDefault(); document.getElementById('uploadArea').classList.add('drag-over'); }
+function handleDragLeave() { document.getElementById('uploadArea').classList.remove('drag-over'); }
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('uploadArea').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) loadImageFile(file);
+}
+
+function loadImageFile(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    capturedImageData = e.target.result;
+    const imgPreview = document.getElementById('imgPreview');
+    imgPreview.src = capturedImageData;
+    imgPreview.style.display = 'block';
+    document.getElementById('camPlaceholder').style.display = 'none';
+    document.getElementById('analyzeBtn').disabled = false;
+  };
+  reader.readAsDataURL(file);
+}
+
+// --- Loading animation ---
+const loadingMessages = [
+  '🔍 Хүний биеийг тодорхойлж байна...',
+  '📏 Харьцааг хэмжиж байна...',
+  '🧠 AI дүн шинжилгээ хийж байна...',
+  '👗 Хэмжээний стандарттай харьцуулж байна...',
+];
+
+function showLoadingSteps() {
+  const container = document.getElementById('loadingSteps');
+  container.innerHTML = '';
+  loadingMessages.forEach((msg, i) => {
+    const el = document.createElement('div');
+    el.className = 'loading-step';
+    el.textContent = msg;
+    el.style.animationDelay = `${i * 0.8}s`;
+    container.appendChild(el);
+    setTimeout(() => { el.classList.add('done'); }, (i + 1) * 800 + 400);
+  });
+}
+
+// --- Main analyze ---
+async function analyzeImage() {
+  if (!capturedImageData) return;
+
+  hideError();
+  document.getElementById('resultsSection').style.display = 'none';
+  document.getElementById('loadingWrap').style.display = 'flex';
+  document.getElementById('scanLine').style.display = 'block';
+  document.getElementById('step2').classList.add('active');
+  showLoadingSteps();
+
+  const height = document.getElementById('heightInput').value;
+  const gender = selectedGender === 'male' ? 'эрэгтэй' : 'эмэгтэй';
+  const heightNote = height ? `Хэрэглэгчийн өндөр: ${height} см.` : '';
+
+  const prompt = `Та хүний биеийн зургийг шинжилж хувцасны хэмжээ тодорхойлдог мэргэжилтэн AI юм.
+
+Энэхүү ${gender} хүний зургийг харж, биеийн харьцааг тооцоол.
+${heightNote}
+
+Дараах мэдээллийг JSON форматаар буцаана уу — зөвхөн JSON, тайлбар байхгүй:
+
+{
+  "confidence": 85,
+  "bodyMeasurements": {
+    "chest": "95-100",
+    "waist": "78-82",
+    "hips": "96-100",
+    "shoulder": "42-44",
+    "inseam": "76-80"
+  },
+  "bodyType": {
+    "name": "Атлетик",
+    "emoji": "💪",
+    "description": "Мөрний хэсэг өргөн, бүсэлхий нарийн, биеийн хэлбэр тэгш зэрэгцсэн."
+  },
+  "sizes": {
+    "shirt": {"size": "L", "range": "95-100 см цээж"},
+    "pants": {"size": "32x30", "range": "80-84 см бүс"},
+    "jacket": {"size": "L/XL", "range": "Европ 50-52"},
+    "tShirt": {"size": "L", "range": "Ерөнхий хэмжээ"},
+    "shoes": {"size": "43", "range": "27 см хөл"}
+  },
+  "internationalSizes": {
+    "EU": "L (50)",
+    "US": "M/L",
+    "UK": "L",
+    "Asian": "XL (중국 기준)"
+  },
+  "tips": [
+    "Мөрний хэсэг өргөн тул slim-fit загвар тохиромжтой.",
+    "Stretch material агуулсан өмд сонгохыг зөвлөж байна.",
+    "Jacket-ны нуруун хэсгийн уртыг тохируулах шаардлагатай байж болно."
+  ]
+}
+
+Зөвхөн цэвэр JSON буцаана уу. Зургийг сайтар ажиглан харьцааг тооцоол. Хэрэв зураг тодорхойгүй бол магадлалаар тооцоол гэхдээ confidence утгыг багасга.`;
+
+  try {
+    const base64Data = capturedImageData.split(',')[1];
+    const mediaType = capturedImageData.startsWith('data:image/png') ? 'image/png' : 'image/jpeg';
+
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        messages: [{
+          role: "user",
+          content: [
+            { type: "image", source: { type: "base64", media_type: mediaType, data: base64Data } },
+            { type: "text", text: prompt }
+          ]
+        }]
+      })
+    });
+
+    const data = await response.json();
+    const text = data.content.map(i => i.text || '').join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    const result = JSON.parse(clean);
+
+    document.getElementById('loadingWrap').style.display = 'none';
+    document.getElementById('scanLine').style.display = 'none';
+    document.getElementById('step3').classList.add('active');
+    renderResults(result);
+
+  } catch (e) {
+    document.getElementById('loadingWrap').style.display = 'none';
+    document.getElementById('scanLine').style.display = 'none';
+    showError('Шинжилгээ амжилтгүй болсон. Зургаа дахин оруулж үзнэ үү. ' + (e.message || ''));
+  }
+}
+
+// --- Render results ---
+function renderResults(r) {
+  document.getElementById('confidenceBadge').textContent = `${r.confidence}% Нарийвчлал`;
+
+  // Measurements
+  const mg = document.getElementById('measurementsGrid');
+  mg.innerHTML = '';
+  const measLabels = { chest: 'Цээж', waist: 'Бүсэлхий', hips: 'Ташаа', shoulder: 'Мөр', inseam: 'Өмдний урт' };
+  Object.entries(r.bodyMeasurements).forEach(([k, v]) => {
+    mg.innerHTML += `<div class="meas-card">
+      <div class="meas-label">${measLabels[k] || k}</div>
+      <div class="meas-value">${v}</div>
+      <div class="meas-unit">см</div>
+    </div>`;
+  });
+
+  // Body type
+  const bt = r.bodyType;
+  document.getElementById('bodyTypeCard').innerHTML = `
+    <div class="body-type-icon">${bt.emoji}</div>
+    <div>
+      <div class="body-type-name">${bt.name}</div>
+      <div class="body-type-desc">${bt.description}</div>
+    </div>`;
+
+  // Sizes
+  const sg = document.getElementById('sizeGrid');
+  sg.innerHTML = '';
+  const sizeLabels = { shirt: '👕 Цамц', pants: '👖 Өмд', jacket: '🧥 Жакет', tShirt: '👚 Футболк', shoes: '👟 Гутал' };
+  const entries = Object.entries(r.sizes);
+  entries.forEach(([k, v], i) => {
+    sg.innerHTML += `<div class="size-card">
+      ${i === 0 ? '<span class="best-fit">БЕС ТАК</span>' : ''}
+      <div class="size-category">${sizeLabels[k] || k}</div>
+      <div class="size-value">${v.size}</div>
+      <div class="size-range">${v.range}</div>
+    </div>`;
+  });
+
+  // International
+  if (r.internationalSizes) {
+    sg.innerHTML += Object.entries(r.internationalSizes).map(([k, v]) =>
+      `<div class="size-card">
+        <div class="size-category">🌍 ${k} стандарт</div>
+        <div class="size-value" style="font-size:20px">${v}</div>
+      </div>`
+    ).join('');
+  }
+
+  // Tips
+  const tg = document.getElementById('tipsGrid');
+  tg.innerHTML = (r.tips || []).map(t =>
+    `<div class="tip-item"><span class="tip-icon">💡</span> ${t}</div>`
+  ).join('');
+
+  document.getElementById('resultsSection').style.display = 'block';
+  document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorBox');
+  el.textContent = '⚠️ ' + msg;
+  el.style.display = 'block';
+}
+function hideError() { document.getElementById('errorBox').style.display = 'none'; }
+
+function resetAll() {
+  capturedImageData = null;
+  document.getElementById('imgPreview').style.display = 'none';
+  document.getElementById('imgPreview').src = '';
+  document.getElementById('camPlaceholder').style.display = 'flex';
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('resultsSection').style.display = 'none';
+  document.getElementById('fileInput').value = '';
+  document.getElementById('heightInput').value = '';
+  hideError();
+  ['step1', 'step2', 'step3'].forEach((s, i) => {
+    document.getElementById(s).classList.toggle('active', i === 0);
+  });
+}
+</script>
+</body>
+</html>
